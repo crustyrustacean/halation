@@ -120,7 +120,7 @@ pub async fn post_upload(
                 return render_error(
                     actix_web::http::StatusCode::UNPROCESSABLE_ENTITY,
                     vec![format!(
-                        "File {} isn't a supported image (JPEG, PNG, WebP, HEIC).",
+                        "File {} isn't a supported image (JPEG, PNG, or WebP).",
                         position + 1
                     )],
                 )

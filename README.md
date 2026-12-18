@@ -10,7 +10,7 @@ Active development (`v0.15.1`). Implemented so far:
 
 - Configuration layering (`confik` + TOML), structured tracing telemetry, liveness (`/health_check`) and deep health (`/api/v1/health`)
 - Password auth (Argon2id), server-side SQLite sessions, rate limiting, and registration gate
-- Photo upload pipeline (JPEG/PNG/HEIC decoding, EXIF orientation + metadata extraction, reverse geocoding, owner-scoped S3/R2 derivatives)
+- Photo upload pipeline (JPEG/PNG/WebP decoding, EXIF orientation + metadata extraction, reverse geocoding, owner-scoped S3/R2 derivatives)
 - Chronological global & hashtag feeds, user profiles, follow/unfollow social graph, Datastar fragment updates
 
 ## Deployment
