@@ -1,0 +1,36 @@
+# cargo-deny configuration
+# See https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+all-features = true
+
+[advisories]
+ignore = [
+    # cookie 0.16.2 (transitive via actix-web 4.x): "Private cookie nonces can
+    # repeat in processes that fork". Halation runs on Actix worker threads and
+    # never calls fork(). Remove once actix-web upgrades past cookie 0.16.
+    "RUSTSEC-2026-0594",
+]
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

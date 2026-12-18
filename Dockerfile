@@ -12,9 +12,6 @@ RUN cargo chef prepare --recipe-path recipe.json
 # ---- Stage 3: Builder — compile dependencies, then the app ----
 FROM chef AS builder
 
-# libheif for the heic crate (iPhone photo support)
-RUN apt-get update && apt-get install -y --no-install-recommends libheif-dev && rm -rf /var/lib/apt/lists/*
-
 # Compile dependencies first (cached layer)
 COPY --from=planner /app/recipe.json recipe.json
 RUN cargo chef cook --release --recipe-path recipe.json
@@ -26,9 +23,9 @@ RUN cargo build --release --bin halation --bin backfill_media_keys
 # ---- Stage 4: Runtime — slim image with only what's needed to run ----
 FROM debian:bookworm-slim AS runtime
 
-# libheif runtime lib + ca-certificates (Nominatim/R2 TLS) + curl (healthcheck)
+# ca-certificates (Nominatim/R2 TLS) + curl (healthcheck)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libheif1 ca-certificates curl && rm -rf /var/lib/apt/lists/*
+    ca-certificates curl && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY --from=builder /app/target/release/halation /app/halation

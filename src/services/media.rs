@@ -2,7 +2,7 @@
 
 // dependencies
 use crate::storage::StorageBackend;
-use anyhow::{Context, anyhow};
+use anyhow::anyhow;
 use bytes::Bytes;
 use image::DynamicImage;
 use serde::Serialize;
@@ -93,31 +93,21 @@ pub struct StoredMedia {
 // format sniffing + decode
 // ---------------------------------------------------------------------------
 
-/// HEIC bytes → JPEG bytes (ported from metallian-photos' conversion.rs).
-fn convert_heic_to_jpeg(heic_bytes: &[u8]) -> Result<Vec<u8>, anyhow::Error> {
-    let decoded = heic::DecoderConfig::new()
-        .decode(heic_bytes, heic::PixelLayout::Rgba8)
-        .context("Failed to decode the HEIC image")?;
-    let buffer: image::RgbaImage =
-        image::ImageBuffer::from_raw(decoded.width, decoded.height, decoded.data)
-            .ok_or_else(|| anyhow!("Pixel buffer did not match image dimensions"))?;
-    let mut jpeg_bytes = Vec::new();
-    DynamicImage::from(buffer)
-        .into_rgb8()
-        .write_to(&mut Cursor::new(&mut jpeg_bytes), image::ImageFormat::Jpeg)
-        .context("Unable to convert HEIC to JPEG")?;
-    Ok(jpeg_bytes)
-}
-
-/// Decode any supported input (JPEG/PNG/WebP natively, HEIC via conversion)
-/// into a DynamicImage plus the mime type of the *original* bytes.
+/// Decode any supported input (JPEG/PNG/WebP) into a DynamicImage plus the
+/// mime type of the *original* bytes.
+///
+/// HEIC is deliberately not decoded here. Every HEIC decoder carries licensing
+/// encumbrance (the pure-Rust `heic` crate is AGPL-or-commercial; libheif is
+/// LGPL over patent-encumbered HEVC), so the server accepts only royalty-free
+/// formats. iPhones convert HEIC to JPEG on upload as long as the file input
+/// does not advertise `image/heic` — Safari transcodes on-device before the
+/// bytes ever reach this server.
 pub(crate) fn decode_image(raw: &[u8]) -> Result<(DynamicImage, String), MediaError> {
-    // HEIC sniff: ISOBMFF `ftyp` box at offset 4. (HEIC orientation
-    // properties are not exposed by the decoder — JPEG is the dominant case.)
+    // ISOBMFF sniff (`ftyp` box at offset 4): HEIC and friends. Reject early
+    // with the same error the generic path would give, so the reason is
+    // explicit rather than a mis-decode.
     if raw.len() > 12 && &raw[4..8] == b"ftyp" {
-        let jpeg = convert_heic_to_jpeg(raw).map_err(|_| MediaError::InvalidImage)?;
-        let img = image::load_from_memory(&jpeg).map_err(|_| MediaError::InvalidImage)?;
-        return Ok((img, "image/heic".to_string()));
+        return Err(MediaError::InvalidImage);
     }
 
     let format = image::guess_format(raw).map_err(|_| MediaError::InvalidImage)?;
@@ -144,7 +134,8 @@ fn extension_for(mime: &str) -> &'static str {
         "image/jpeg" => "jpg",
         "image/png" => "png",
         "image/webp" => "webp",
-        "image/heic" => "heic",
+        // note: no "image/heic" arm — HEIC uploads are no longer accepted.
+        // Legacy keys written before the removal may still end in .heic.
         _ => "bin",
     }
 }
@@ -338,7 +329,7 @@ pub fn is_legacy_key(owner_id: Uuid, storage_key: &str) -> bool {
     !storage_key.starts_with(&format!("{owner_id}/"))
 }
 
-// The pipeline: sniff → decode (HEIC converts to JPEG) → EXIF → sha256 →
+// The pipeline: sniff → decode → EXIF → sha256 →
 /// derivatives (thumb/medium/large, all EXIF-free by construction) → save
 /// everything under `{owner_id}/{media_id}/…` keys.
 /// Generate and store the derivative set for an image under
@@ -566,19 +557,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn heic_input_converts_through_the_pipeline() {
-        // Arrange — real HEIC fixture borrowed from metallian-photos
+    async fn heic_input_is_rejected() {
+        // Arrange — synthetic ISOBMFF header (`ftyp` box at offset 4, the
+        // HEIC container sniff), so no HEIC fixture ships in the repo.
         let storage = InMemoryStorageBackend::new();
         let owner = Uuid::new_v4();
-        let raw = include_bytes!("../../tests/fixtures/IMG_2215.HEIC");
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&0x18u32.to_be_bytes()); // box length
+        raw.extend_from_slice(b"ftypheic");
+        raw.extend_from_slice(&[0u8; 16]); // remainder of the header
 
         // Act
-        let stored = process_and_store(&storage, owner, raw).await.unwrap();
+        let result = process_and_store(&storage, owner, &raw).await;
 
-        // Assert — original kept as HEIC; derivatives are working JPEGs
-        assert_eq!("image/heic", stored.mime_type);
-        assert_eq!(3, stored.derivatives.len());
-        assert!(stored.width > 0 && stored.height > 0);
+        // Assert — HEIC is no longer decoded server-side
+        assert!(matches!(result, Err(MediaError::InvalidImage)));
     }
 
     #[tokio::test]

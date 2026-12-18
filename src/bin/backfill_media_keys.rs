@@ -31,7 +31,8 @@ struct PendingMedia {
     media_id: Uuid,
     owner_id: Uuid,
     legacy_original_key: String,
-    /// File name of the original ("original.jpg", "original.heic", …) —
+    /// File name of the original ("original.jpg", "original.png", …;
+    /// legacy keys from when HEIC uploads were accepted may end in .heic) —
     /// preserved so the extension survives the move.
     original_name: String,
     derivatives: Vec<PendingDerivative>,

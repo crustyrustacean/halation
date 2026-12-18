@@ -121,7 +121,7 @@ Expected response from `/api/v1/health`:
 Then verify in the browser:
 
 - Visit `https://halation.photos` (or `https://<app>.fly.dev`)
-- Log in and upload a photo (JPEG or iPhone HEIC)
+- Log in and upload a photo (JPEG, PNG, or WebP — iPhone Safari converts HEIC on-device)
 - Confirm the original + derivatives (`thumb`, `medium`, `large`) appear in your
   R2 / Tigris bucket under `{owner_id}/{media_id}/`
 
@@ -131,7 +131,7 @@ Then verify in the browser:
 - **Shell into a running machine**: `fly ssh console`
 - **Deploy an update**: `fly deploy` (or `cargo xtask deploy --yes`)
 - **Scale memory / VM**: edit `[[vm]]` in `fly.toml` (default `1gb` gives
-  headroom for decoding large HEIC/JPEG uploads in memory) and redeploy.
+  headroom for decoding large image uploads in memory) and redeploy.
 - **Keep a machine warm (no cold starts)**: set `min_machines_running = 1` in
   `fly.toml`.
 - **SQLite backups**: Fly automatically takes daily volume snapshots (retained

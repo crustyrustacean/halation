@@ -40,8 +40,7 @@ bytes = "1"
 confik = { version = "0.15", features = ["secrecy"] }
 datastar = { version = "0.4", features = ["actix-web"] }
 flux-limiter = "0.9"
-heic = "0.1"
-image = "0.25"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 jiff = "1"
 kamadak-exif = "0.6"
 opendal = { version = "0.59", features = ["services-fs", "services-s3"] }
