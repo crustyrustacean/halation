@@ -2,6 +2,33 @@
 
 All notable changes to the Halation project will be documented in this file.
 
+## [0.16.0] - 2026-12-18
+
+### Changed — HEIC support removed; uploads are JPEG/PNG/WebP only
+
+The `heic` crate (and every HEIC decoder) carries licensing encumbrance —
+the pure-Rust `heic` crate is dual-licensed AGPL-3.0-only OR commercial,
+and the format's underlying HEVC codec is patent-encumbered regardless of
+implementation. To keep Halation fully permissively licensed, the server
+no longer decodes HEIC:
+
+- Removed the `heic` dependency; `decode_image` now rejects ISOBMFF
+  (`ftyp`) containers with the standard unsupported-image error.
+- Upload form accepts JPEG, PNG, and WebP. iPhones still upload straight
+  from the Photos app: Safari transcodes HEIC to JPEG on-device as long
+  as the file input does not advertise `image/heic`.
+- HEIC conversion now happens off-server (e.g. ImageMagick on a desktop).
+- Legacy originals stored before this change keep their stored keys and
+  render fine; only new uploads are affected.
+- Dropped the vestigial `libheif-dev`/`libheif1` apt layers from the
+  Docker build and CI (nothing linked against libheif).
+- Trimmed `image` to `jpeg`/`png`/`webp` features, dropping the unused
+  rav1e/AVIF encoder chain (its `libfuzzer-sys` dep is NCSA-licensed).
+- Added `deny.toml` with a permissive-only license allow-list and a
+  `cargo-deny` CI job so licensing is enforced going forward.
+- Updated `serde_json` to 1.0.157 (RUSTSEC-2026-0649/-0650/-0659) and
+  `pin-project-lite` past its yanked 0.2.18.
+
 ## [0.15.1] - 2026-11-25
 
 ### Changed — `flux-limiter` 0.9 & dependency updates
